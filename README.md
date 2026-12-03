@@ -18,6 +18,9 @@ trade on HyperCore.
 | `WallsLocker` | Permanent full-range liquidity for one native-HYPE pool. No function removes liquidity or sends funds out; the keeper can only add, and only near the expected price. | **Live on mainnet** |
 | `MandateFactory` + `MandateAccount` | Troy Mandates: an onchain account where an agent trades inside limits the owner sets (allowed tokens and pools, per-trade and daily USD caps, slippage against Troy Oracle, drawdown halt, cooldown, expiry) and can never withdraw. The owner can be any wallet, multisig or contract. See [docs/mandates.md](docs/mandates.md). | **Live on mainnet** |
 | `AgentLaneHook` | Troy agent lane: a dynamic-fee v4 hook where swaps from a Troy Mandates account pay 0.15% and everyone else 0.30%. A swap that closes a gap to Troy Oracle pays a gap fee whoever sends it. See [docs/agent-lane.md](docs/agent-lane.md). | **Live on mainnet** |
+| `TroyRounds` | Five-minute up/down rounds on HYPE, NVDA, Gold, the S&P 500 and Tesla. Players stake HYPE on either side; the losing side pays the winning side pro rata, and Troy never takes a side. Rounds lock and settle at Troy Oracle prices. A 3% rake goes to the treasury, which buys and burns $TROY. A tie, a one-sided round or a missed price refunds everyone in full, with no rake. The owner cannot move user funds or change the outcome of a locked round. | **Live on mainnet** |
+| `TroyLiquidityZap` + `TroyLiquidityZ` | One-signature liquidity for the $TROY main pool: send HYPE, the zap swaps half to $TROY and opens a full-range position in a wallet only you control. | **Live on mainnet** |
+| `TroyLiquidityZap2` + `TroyLiquidityZ2` | Same as above, plus `collect()` to take fees in one call and `compound()` to put them back into the position. Owner-only withdrawals. | **Live on mainnet** |
 | `PoseidonHook` + `PoseidonFeed` | Pools priced against Hyperliquid's oracle price. A swap that closes a gap pays LPs part of that gap; a swap that opens one pays an opening charge. Fees are capped and live-pool changes wait one day. | v1 live (no pools); **v2 in this repo, to redeploy** |
 | `TroyClaims` | Redeems the ERC-6909 claims Hermes and Poseidon pay out (cashback, LP drips, Troy's share) to a normal wallet. | New, to deploy |
 | `PriceHistory` + `PoseidonFeedReader` | A public, ownerless price history: Hyperliquid oracle/mark prices, funding and v4 pool prices. Anyone can record a reading; any contract can read averages over a window, funding since a time, freshness and pool-vs-Hyperliquid basis. See [docs/oracle.md](docs/oracle.md). | **Live on mainnet**, recording Troy Oracle (HYPE, NVDA, S&P 500, Gold, Tesla); HyperCore feeds with the read upgrade |
@@ -42,6 +45,9 @@ read and write interfaces, which are not published yet. Only those files change 
 | PoseidonFeedReader | [`0xe89b77b4271cf0d5605dbb7189d5914db1fb7a74`](https://elysium.kinetiq.xyz/explorer/address/0xe89b77b4271cf0d5605dbb7189d5914db1fb7a74) | Yes |
 | MandateFactory | [`0x6f043507729D617c78235dE20Bd4812b44be5E46`](https://elysium.kinetiq.xyz/explorer/address/0x6f043507729D617c78235dE20Bd4812b44be5E46) | Yes |
 | AgentLaneHook | [`0x98e560081FE827BB718160a0fe5530E87331E0C4`](https://elysium.kinetiq.xyz/explorer/address/0x98e560081FE827BB718160a0fe5530E87331E0C4) | Yes |
+| TroyRounds | [`0x4fe00950da5c0e81726f418a99e5b01d60b64f67`](https://elysium.kinetiq.xyz/explorer/address/0x4fe00950da5c0e81726f418a99e5b01d60b64f67) | Not yet |
+| TroyLiquidityZap | [`0xe6b74685d7793ec351d36e72d8f0f2480824c3a5`](https://elysium.kinetiq.xyz/explorer/address/0xe6b74685d7793ec351d36e72d8f0f2480824c3a5) | Not yet |
+| TroyLiquidityZap2 | [`0x015be04d01504eaf6661412f0a6388b830285e53`](https://elysium.kinetiq.xyz/explorer/address/0x015be04d01504eaf6661412f0a6388b830285e53) | Not yet |
 | Uniswap v4 PoolManager | `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1` | Uniswap's |
 
 The verified source of the deployed contracts is the version they were deployed from. This
@@ -59,6 +65,10 @@ forge test --match-path "test/fork/*"                 # fork tests against Elysi
 ```
 
 ## Changelog
+
+**2026-12-03, rounds and one-signature liquidity**
+- New, live: `TroyRounds`, five-minute player-vs-player rounds settled at Troy Oracle prices, with a 3% rake that buys and burns $TROY. Unit and mainnet-fork tests.
+- New, live: `TroyLiquidityZap` and `TroyLiquidityZap2`, one-signature liquidity for the $TROY main pool; v2 adds one-call fee collection and compounding. Unit and mainnet-fork tests.
 
 **2026-11-30, agents**
 - New, live: Troy Mandates (`MandateFactory`, `MandateAccount`), agent accounts with onchain limits that can never withdraw. Unit, fuzz and mainnet-fork tests.
