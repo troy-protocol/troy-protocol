@@ -21,7 +21,8 @@ trade on HyperCore.
 | `TroyRounds` | Five-minute up/down rounds on HYPE, NVDA, Gold, the S&P 500 and Tesla. Players stake HYPE on either side; the losing side pays the winning side pro rata, and Troy never takes a side. Rounds lock and settle at Troy Oracle prices. A 3% rake goes to the treasury, which buys and burns $TROY. A tie, a one-sided round or a missed price refunds everyone in full, with no rake. The owner cannot move user funds or change the outcome of a locked round. | **Live on mainnet** |
 | `TroyLiquidityZap` + `TroyLiquidityZ` | One-signature liquidity for the $TROY main pool: send HYPE, the zap swaps half to $TROY and opens a full-range position in a wallet only you control. | **Live on mainnet** |
 | `TroyLiquidityZap2` + `TroyLiquidityZ2` | Same as above, plus `collect()` to take fees in one call and `compound()` to put them back into the position. Owner-only withdrawals. | **Live on mainnet** |
-| `PoseidonHook` + `PoseidonFeed` | Pools priced against Hyperliquid's oracle price. A swap that closes a gap pays LPs part of that gap; a swap that opens one pays an opening charge. Fees are capped and live-pool changes wait one day. | v1 live (no pools); **v2 in this repo, to redeploy** |
+| `TroyMintHook` + `TroyMintToken` + `TroyMintPool` + `TroyMintRouter` | Hector, the Troy Mint engine: a v4 hook that mints a stock token (eNVDA first) inside the swap at Troy Oracle's Hyperliquid price plus a spread, and burns it on the way back. `TroyMintPool` is the issuer: it holds the USDC backing, mints LP shares, and every mint is matched by a short on Hyperliquid run by the issuer's hedger. Caps per swap, per block and on supply; pause by issuer or Troy. `TroyMintVault` is a simpler single-issuer alternative. | **Live on mainnet** (eNVDA) |
+| `PoseidonHook` + `PoseidonFeed` | Pools priced against Hyperliquid's oracle price. A swap that closes a gap pays LPs part of that gap; a swap that opens one pays an opening charge. Fees are capped and live-pool changes wait one day. | v1 live (wNVDAx/USDC pool funded); **v2 in this repo, to redeploy** |
 | `TroyClaims` | Redeems the ERC-6909 claims Hermes and Poseidon pay out (cashback, LP drips, Troy's share) to a normal wallet. | New, to deploy |
 | `PriceHistory` + `PoseidonFeedReader` | A public, ownerless price history: Hyperliquid oracle/mark prices, funding and v4 pool prices. Anyone can record a reading; any contract can read averages over a window, funding since a time, freshness and pool-vs-Hyperliquid basis. See [docs/oracle.md](docs/oracle.md). | **Live on mainnet**, recording Troy Oracle (HYPE, NVDA, S&P 500, Gold, Tesla); HyperCore feeds with the read upgrade |
 | `TroyGate` | Checks every order a contract sends to HyperCore against limits the account owner set: assets, order size, position, daily notional, drawdown halt, expiry. | Built, waits for the HyperCore write upgrade |
@@ -37,7 +38,8 @@ read and write interfaces, which are not published yet. Only those files change 
 
 | Contract | Address | Verified |
 |---|---|---|
-| HermesHook | [`0x36c08b0DFc91Ce8a0d47957bC428981F9939a0C0`](https://elysium.kinetiq.xyz/explorer/address/0x36c08b0DFc91Ce8a0d47957bC428981F9939a0C0) | Yes |
+| HermesHook (v1, retired) | [`0x36c08b0DFc91Ce8a0d47957bC428981F9939a0C0`](https://elysium.kinetiq.xyz/explorer/address/0x36c08b0DFc91Ce8a0d47957bC428981F9939a0C0) | Yes |
+| HermesHook (v2, live since 2026-12-03) | [`0x2378c8F9c005c3F46545779E6219f37A4F9220c0`](https://elysium.kinetiq.xyz/explorer/address/0x2378c8F9c005c3F46545779E6219f37A4F9220c0) | No, source not published yet |
 | PoseidonFeed (v1) | [`0x289eCEa47D1342EF099c1E46a3501b74B488dB22`](https://elysium.kinetiq.xyz/explorer/address/0x289eCEa47D1342EF099c1E46a3501b74B488dB22) | Yes |
 | PoseidonHook (v1) | [`0x37B62C41D5eC37F34050dcf66c75630b104120c4`](https://elysium.kinetiq.xyz/explorer/address/0x37B62C41D5eC37F34050dcf66c75630b104120c4) | Yes |
 | WallsLocker | [`0x4cb78afe6285916cdc3a36e872fe10e2547e25fb`](https://elysium.kinetiq.xyz/explorer/address/0x4cb78afe6285916cdc3a36e872fe10e2547e25fb) | Yes |
@@ -48,6 +50,10 @@ read and write interfaces, which are not published yet. Only those files change 
 | TroyRounds | [`0x4fe00950da5c0e81726f418a99e5b01d60b64f67`](https://elysium.kinetiq.xyz/explorer/address/0x4fe00950da5c0e81726f418a99e5b01d60b64f67) | Not yet |
 | TroyLiquidityZap | [`0xe6b74685d7793ec351d36e72d8f0f2480824c3a5`](https://elysium.kinetiq.xyz/explorer/address/0xe6b74685d7793ec351d36e72d8f0f2480824c3a5) | Not yet |
 | TroyLiquidityZap2 | [`0x015be04d01504eaf6661412f0a6388b830285e53`](https://elysium.kinetiq.xyz/explorer/address/0x015be04d01504eaf6661412f0a6388b830285e53) | Not yet |
+| TroyMintHook (Hector) | [`0xdae7d38a1793943F08A39908339D69150F6eA888`](https://elysium.kinetiq.xyz/explorer/address/0xdae7d38a1793943F08A39908339D69150F6eA888) | Yes |
+| TroyMintToken (eNVDA) | [`0xE4953C5802ED0A29D55cEec6Cfa0721D00C024eF`](https://elysium.kinetiq.xyz/explorer/address/0xE4953C5802ED0A29D55cEec6Cfa0721D00C024eF) | Yes |
+| TroyMintPool (eNVDA issuer) | [`0xCd38Eb2CB9d7D314B5fDBd9fC739a946968fe7f6`](https://elysium.kinetiq.xyz/explorer/address/0xCd38Eb2CB9d7D314B5fDBd9fC739a946968fe7f6) | Yes |
+| TroyMintRouter | [`0x13DcD2D2Ec5AB3f3a95362f1d4cFE61Dfa83365c`](https://elysium.kinetiq.xyz/explorer/address/0x13DcD2D2Ec5AB3f3a95362f1d4cFE61Dfa83365c) | Yes |
 | Uniswap v4 PoolManager | `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1` | Uniswap's |
 
 The verified source of the deployed contracts is the version they were deployed from. This
@@ -65,6 +71,10 @@ forge test --match-path "test/fork/*"                 # fork tests against Elysi
 ```
 
 ## Changelog
+
+**2026-12-04, Hector and live operations**
+- New, live: Hector, the Troy Mint engine (`TroyMintHook`, `TroyMintToken`, `TroyMintPool`, `TroyMintRouter`), minting eNVDA inside the swap at Troy Oracle's price, hedged on Hyperliquid. All four verified on the Kinetiq explorer. Unit and mainnet-fork tests.
+- Scripts and mainnet-fork tests: funding the Poseidon wNVDAx/USDC pool (`FundPoseidon`, `SetPoseidonCalm`), adding liquidity to Hermes sister pools (`AddHermesTop3`), a gap-keeper agent trading inside a Troy Mandate (`script/mandates`), Hector buy and sell (`script/mint`).
 
 **2026-12-03, rounds and one-signature liquidity**
 - New, live: `TroyRounds`, five-minute player-vs-player rounds settled at Troy Oracle prices, with a 3% rake that buys and burns $TROY. Unit and mainnet-fork tests.
