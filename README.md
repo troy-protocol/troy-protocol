@@ -72,6 +72,12 @@ forge test --match-path "test/fork/*"                 # fork tests against Elysi
 
 ## Changelog
 
+**2026-12-08, Troy Orders and hidden stops**
+- New, live: Troy Orders (`TroyOrders`), escrowed stop-loss, take-profit, limit buy and dip bid orders on any Uniswap v4 pool on Elysium, filled by approved keepers with a minimum payout. Stops trigger on Troy Oracle (Hyperliquid's price) or a 10-minute pool average (`OracleSource`, `PoolTwapSource`), so a wick on a thin pool does not fire them. 0.10% fee on fills to the burn wallet, launch caps per token.
+- New, live: hidden stops (`TroyHiddenOrders`), the same orders with the trigger, type and slippage kept as a commitment until the fill; the secret is encrypted to the keeper's key (`scripts/hidden-orders/hidden.mjs`).
+- All four verified on the Kinetiq explorer. Unit, fuzz and mainnet-fork tests. Docs: `docs/orders.md`, `docs/hidden-orders.md`.
+- Fix: `PoseidonHook` drip clock restarts on every new charge and while no liquidity is in range (`test/PoseidonDripAudit.t.sol`). The deployed Poseidon v1 has no drip and was not affected.
+
 **2026-12-04, Hector and live operations**
 - New, live: Hector, the Troy Mint engine (`TroyMintHook`, `TroyMintToken`, `TroyMintPool`, `TroyMintRouter`), minting eNVDA inside the swap at Troy Oracle's price, hedged on Hyperliquid. All four verified on the Kinetiq explorer. Unit and mainnet-fork tests.
 - Scripts and mainnet-fork tests: funding the Poseidon wNVDAx/USDC pool (`FundPoseidon`, `SetPoseidonCalm`), adding liquidity to Hermes sister pools (`AddHermesTop3`), a gap-keeper agent trading inside a Troy Mandate (`script/mandates`), Hector buy and sell (`script/mint`).

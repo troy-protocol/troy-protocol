@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BUSL-1.1
+// SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
@@ -273,6 +273,8 @@ contract PoseidonHookV2Test is Test, Deployers {
         assertEq(manager.getLiquidity(id), 0);
         // adding to an empty pool must not try to donate to nobody
         modifyLiquidityRouter.modifyLiquidity(key, ModifyLiquidityParams(-6000, 6000, 10e18, 0), "");
+        // drip clock restarts while no liquidity is in range (F-2 fix): let it vest before checking
+        vm.warp(block.timestamp + 600);
         _swap(false, -1e15);
         (uint256 p0, uint256 p1) = _pending();
         assertEq(p0 + p1, 0, "paid out once somebody is in range");

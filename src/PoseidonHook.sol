@@ -555,7 +555,11 @@ contract PoseidonHook is BaseHook {
     /// @return booked the amount accepted (the counter saturates rather than revert)
     function _addDrip(PoolId id, bool is1, uint256 amount) internal returns (uint256 booked) {
         Drip memory d = drips[id];
-        if (d.pending0 == 0 && d.pending1 == 0) d.last = uint40(block.timestamp);
+        // Always restart the clock (audit fix: stale drip clock). beforeSwap flushed whatever
+        // had vested, so the clock is only behind when that flush was skipped (a remainder too small
+        // to donate, or no in-range liquidity). Keeping the old clock would let a fresh charge count
+        // as already vested, and a one-block LP could flush most of it to itself in the same block.
+        d.last = uint40(block.timestamp);
         uint256 have = is1 ? d.pending1 : d.pending0;
         uint256 room = type(uint104).max - have;
         booked = amount > room ? room : amount;
@@ -570,7 +574,14 @@ contract PoseidonHook is BaseHook {
         Drip memory d = drips[id];
         if (d.pending0 == 0 && d.pending1 == 0) return;
         uint256 elapsed = block.timestamp - d.last;
-        if (elapsed == 0 || poolManager.getLiquidity(id) == 0) return;
+        if (elapsed == 0) return;
+        if (poolManager.getLiquidity(id) == 0) {
+            // Nobody is in range to earn it, so nothing vests (audit fix: vesting with no liquidity in range).
+            // Without this restart the first dust position to appear would collect everything
+            // "vested" while the range was empty.
+            drips[id].last = uint40(block.timestamp);
+            return;
+        }
         uint256 a0 = elapsed >= DRIP_SECS ? d.pending0 : (uint256(d.pending0) * elapsed) / DRIP_SECS;
         uint256 a1 = elapsed >= DRIP_SECS ? d.pending1 : (uint256(d.pending1) * elapsed) / DRIP_SECS;
         if (a0 == 0 && a1 == 0) return;
