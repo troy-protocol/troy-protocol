@@ -9,11 +9,14 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 ///         the vault took in and what the issuer hedges.
 contract TroyMintToken is ERC20 {
     address public immutable minter;
+    /// @notice The only address that may register this token's market on the hook.
+    address public immutable issuer;
 
     error NotMinter();
 
-    constructor(string memory name_, string memory symbol_, address _minter) ERC20(name_, symbol_) {
+    constructor(string memory name_, string memory symbol_, address _minter, address _issuer) ERC20(name_, symbol_) {
         minter = _minter;
+        issuer = _issuer;
     }
 
     function mint(address to, uint256 amount) external {

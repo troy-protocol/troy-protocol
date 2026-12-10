@@ -20,6 +20,7 @@ interface IMintFeed {
 /// @notice The issuer's token. Only its minter (this hook) can mint or burn.
 interface IMintToken {
     function minter() external view returns (address);
+    function issuer() external view returns (address);
     function mint(address to, uint256 amount) external;
     function burn(address from, uint256 amount) external;
     function totalSupply() external view returns (uint256);
@@ -87,6 +88,8 @@ contract TroyMintHook is BaseHook, IUnlockCallback {
     mapping(PoolId => Market) public markets;
     mapping(PoolId => BlockUse) public blockUse;
     mapping(address => uint256) public pendingBurn; // sold tokens held as claims, burned by sweep
+    /// @notice A token backs exactly one market, registered by the token's issuer.
+    mapping(address => bool) public tokenRegistered;
 
     event MarketRegistered(PoolId indexed id, address indexed issuer, address token, address vault, uint32 asset);
     event MarketParams(PoolId indexed id, uint16 openBps, uint16 closedBps, uint128 maxSwapQuote, uint128 maxBlockQuote, uint128 maxSupply);
@@ -129,7 +132,8 @@ contract TroyMintHook is BaseHook, IUnlockCallback {
 
     /// @notice An issuer registers a market before initialising its pool. The token's minter
     ///         must be this hook, the vault must point at this hook and name the caller as its
-    ///         issuer, and the vault's quote must be the pool's other currency.
+    ///         issuer, the token must name the caller as its issuer, the token must not back
+    ///         any other market, and the vault's quote must be the pool's other currency.
     /// @notice What an issuer sets for its market.
     struct Params {
         uint32 asset;          // Troy Oracle asset id
@@ -143,9 +147,11 @@ contract TroyMintHook is BaseHook, IUnlockCallback {
     function register(PoolKey calldata key, IMintVault vault, IMintToken token, Params calldata p) external {
         PoolId id = key.toId();
         if (markets[id].set || address(key.hooks) != address(this)) revert BadMarket();
-        if (token.minter() != address(this) || vault.hook() != address(this) || vault.issuer() != msg.sender) {
-            revert BadMarket();
-        }
+        if (
+            token.minter() != address(this) || token.issuer() != msg.sender || tokenRegistered[address(token)]
+                || vault.hook() != address(this) || vault.issuer() != msg.sender
+        ) revert BadMarket();
+        tokenRegistered[address(token)] = true;
         bool tokenIs0 = _checkPair(key, address(token), vault.quote());
         _checkParams(p.openBps, p.closedBps);
         Market storage m = markets[id];

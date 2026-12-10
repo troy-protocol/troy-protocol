@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BUSL-1.1
+// SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
@@ -45,7 +45,7 @@ contract TroyMintPoolTest is Test, Deployers {
         address h = address(FLAGS | (uint160(0x5555) << 144));
         deployCodeTo("TroyMintHook.sol:TroyMintHook", abi.encode(manager, feed, makeAddr("troy"), makeAddr("treasury")), h);
         hook = TroyMintHook(h);
-        env = new TroyMintToken("Elysium NVDA", "eNVDA", h);
+        env = new TroyMintToken("Elysium NVDA", "eNVDA", h, builder);
         lp = new TroyMintPool(manager, h, address(usdc), address(env), IMintPoolFeed(address(feed)), NVDA, builder, 11_000, "Troy eNVDA LP", "tLP-eNVDA");
         (address a, address b) = address(env) < address(usdc) ? (address(env), address(usdc)) : (address(usdc), address(env));
         key = PoolKey(Currency.wrap(a), Currency.wrap(b), 0, 60, IHooks(h));

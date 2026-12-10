@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BUSL-1.1
+// SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
 import {Script, console} from "forge-std/Script.sol";
@@ -53,7 +53,7 @@ contract DeployTroyMintLive is Script {
 
     function _market(TroyMintHook hook, address sender, uint64 mark) internal returns (TroyMintToken env, TroyMintPool lp) {
         vm.startBroadcast(sender);
-        env = new TroyMintToken("Elysium NVDA", "eNVDA", address(hook));
+        env = new TroyMintToken("Elysium NVDA", "eNVDA", address(hook), sender);
         lp = new TroyMintPool(PM, address(hook), USDC, address(env), IMintPoolFeed(TROY_ORACLE), NVDA, sender, 11_000, "Troy Mint eNVDA LP", "tmLP-eNVDA");
         (address a, address b) = address(env) < USDC ? (address(env), USDC) : (USDC, address(env));
         PoolKey memory key = PoolKey(Currency.wrap(a), Currency.wrap(b), 0, 60, IHooks(address(hook)));

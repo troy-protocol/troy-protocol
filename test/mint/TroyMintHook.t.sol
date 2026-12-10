@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: BUSL-1.1
+// SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
@@ -61,7 +61,7 @@ contract TroyMintHookTest is Test, Deployers {
         deployCodeTo("TroyMintHook.sol:TroyMintHook", abi.encode(manager, feed, troy, treasury), h);
         hook = TroyMintHook(h);
 
-        env = new TroyMintToken("Elysium NVDA", "eNVDA", h);
+        env = new TroyMintToken("Elysium NVDA", "eNVDA", h, issuer);
         vault = new TroyMintVault(manager, h, address(usdc), issuer);
         key = _key();
         vm.prank(issuer);
@@ -241,7 +241,7 @@ contract TroyMintHookTest is Test, Deployers {
     }
 
     function test_register_rejects_foreign_minter_or_vault() public {
-        TroyMintToken t2 = new TroyMintToken("x", "x", address(this)); // minter is not the hook
+        TroyMintToken t2 = new TroyMintToken("x", "x", address(this), issuer); // minter is not the hook
         TroyMintVault v2 = new TroyMintVault(manager, address(hook), address(usdc), issuer);
         (address a, address b) = address(t2) < address(usdc) ? (address(t2), address(usdc)) : (address(usdc), address(t2));
         PoolKey memory k2 = PoolKey(Currency.wrap(a), Currency.wrap(b), 0, 60, IHooks(address(hook)));
@@ -249,12 +249,42 @@ contract TroyMintHookTest is Test, Deployers {
         vm.expectRevert(TroyMintHook.BadMarket.selector);
         hook.register(k2, IMintVault(address(v2)), IMintToken(address(t2)), TroyMintHook.Params(NVDA, 20, 80, 0, 0, 0));
         // someone else's vault
-        TroyMintToken t3 = new TroyMintToken("y", "y", address(hook));
+        TroyMintToken t3 = new TroyMintToken("y", "y", address(hook), issuer);
         (a, b) = address(t3) < address(usdc) ? (address(t3), address(usdc)) : (address(usdc), address(t3));
         PoolKey memory k3 = PoolKey(Currency.wrap(a), Currency.wrap(b), 0, 60, IHooks(address(hook)));
         vm.prank(makeAddr("mallory"));
         vm.expectRevert(TroyMintHook.BadMarket.selector);
         hook.register(k3, IMintVault(address(v2)), IMintToken(address(t3)), TroyMintHook.Params(NVDA, 20, 80, 0, 0, 0));
+    }
+
+    /// A token backs one market only: no second market on another vault or price source.
+    function test_register_blocks_second_market_for_same_token() public {
+        address mallory = makeAddr("mallory");
+        uint32 CHEAP = 999;
+        feed.set(CHEAP, 1); // $0.00000001
+        TroyMintVault mv = new TroyMintVault(manager, address(hook), address(usdc), mallory);
+        (address a, address b) = address(env) < address(usdc) ? (address(env), address(usdc)) : (address(usdc), address(env));
+        PoolKey memory k2 = PoolKey(Currency.wrap(a), Currency.wrap(b), 3000, 60, IHooks(address(hook)));
+        vm.prank(mallory);
+        vm.expectRevert(TroyMintHook.BadMarket.selector);
+        hook.register(k2, IMintVault(address(mv)), IMintToken(address(env)), TroyMintHook.Params(CHEAP, 1, 1, 0, 0, 0));
+        // not even the token's own issuer can open a second market for it
+        TroyMintVault iv = new TroyMintVault(manager, address(hook), address(usdc), issuer);
+        vm.prank(issuer);
+        vm.expectRevert(TroyMintHook.BadMarket.selector);
+        hook.register(k2, IMintVault(address(iv)), IMintToken(address(env)), TroyMintHook.Params(CHEAP, 1, 1, 0, 0, 0));
+    }
+
+    /// Only the token's issuer registers its market.
+    function test_register_only_token_issuer() public {
+        address mallory = makeAddr("mallory");
+        TroyMintToken t4 = new TroyMintToken("z", "z", address(hook), issuer);
+        TroyMintVault mv = new TroyMintVault(manager, address(hook), address(usdc), mallory);
+        (address a, address b) = address(t4) < address(usdc) ? (address(t4), address(usdc)) : (address(usdc), address(t4));
+        PoolKey memory k4 = PoolKey(Currency.wrap(a), Currency.wrap(b), 0, 60, IHooks(address(hook)));
+        vm.prank(mallory);
+        vm.expectRevert(TroyMintHook.BadMarket.selector);
+        hook.register(k4, IMintVault(address(mv)), IMintToken(address(t4)), TroyMintHook.Params(NVDA, 20, 80, 0, 0, 0));
     }
 
     function test_troy_cut_bounded() public {
