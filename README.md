@@ -74,7 +74,7 @@ forge test --match-path "test/fork/*"                 # fork tests against Elysi
 **2026-12-22, Hector v2**
 - New: Hector v2 (`TroyMintHook` v2 and `TroyMintFactory`), deployed and verified on the Kinetiq explorer. `register()` is gone: markets are created by the hook through the factory, which deploys the market's own token and pool, so no market can bind another market's token or pool. Only Troy or an approved creator can open a market.
 - No market is open on v2 yet. The first one opens after an external audit.
-- Hector v1 is retired: it is no longer used by the app or the site.
+- Hector v1 is retired: its eNVDA market is paused onchain (tx `0xba36146d5c5bb370aa172aef0b8ff9f1da5eef6473f6abd4cc263140f20fc2f1`) and it is no longer used by the app or the site.
 - Unit, fuzz and mainnet-fork tests updated (`test/mint`, `test/fork/TroyMint.fork.t.sol`).
 
 **2026-12-08, Troy Orders and hidden stops**
