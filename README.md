@@ -21,7 +21,7 @@ trade on HyperCore.
 | `TroyRounds` | Five-minute up/down rounds on HYPE, NVDA, Gold, the S&P 500 and Tesla. Players stake HYPE on either side; the losing side pays the winning side pro rata, and Troy never takes a side. Rounds lock and settle at Troy Oracle prices. A 3% rake goes to the treasury, which buys and burns $TROY. A tie, a one-sided round or a missed price refunds everyone in full, with no rake. The owner cannot move user funds or change the outcome of a locked round. | **Live on mainnet** |
 | `TroyLiquidityZap` + `TroyLiquidityZ` | One-signature liquidity for the $TROY main pool: send HYPE, the zap swaps half to $TROY and opens a full-range position in a wallet only you control. | **Live on mainnet** |
 | `TroyLiquidityZap2` + `TroyLiquidityZ2` | Same as above, plus `collect()` to take fees in one call and `compound()` to put them back into the position. Owner-only withdrawals. | **Live on mainnet** |
-| `TroyMintHook` + `TroyMintToken` + `TroyMintPool` + `TroyMintRouter` | Hector, the Troy Mint engine: a v4 hook that mints a stock token (eNVDA first) inside the swap at Troy Oracle's Hyperliquid price plus a spread, and burns it on the way back. `TroyMintPool` is the issuer: it holds the USDC backing, mints LP shares, and every mint is matched by a short on Hyperliquid run by the issuer's hedger. Caps per swap, per block and on supply; pause by issuer or Troy. `TroyMintVault` is a simpler single-issuer alternative. | **Live on mainnet** (eNVDA) |
+| `TroyMintHook` + `TroyMintFactory` + `TroyMintToken` + `TroyMintPool` + `TroyMintRouter` | Hector, the Troy Mint engine: a v4 hook that mints a stock token inside the swap at Troy Oracle's Hyperliquid price plus a spread, and burns it on the way back. Markets are created by the hook itself (`createPoolMarket`, `createVaultMarket`): the factory deploys each market's token and pool, so a token can only ever belong to its own market, and only Troy or a creator Troy approves can open one. `TroyMintPool` holds the USDC backing and mints LP shares. Caps per swap, per block and on supply; pause by issuer or Troy. | **v2 deployed, no market open** |
 | `PoseidonHook` + `PoseidonFeed` | Pools priced against Hyperliquid's oracle price. A swap that closes a gap pays LPs part of that gap; a swap that opens one pays an opening charge. Fees are capped and live-pool changes wait one day. | v1 live (wNVDAx/USDC pool funded); **v2 in this repo, to redeploy** |
 | `TroyClaims` | Redeems the ERC-6909 claims Hermes and Poseidon pay out (cashback, LP drips, Troy's share) to a normal wallet. | New, to deploy |
 | `PriceHistory` + `PoseidonFeedReader` | A public, ownerless price history: Hyperliquid oracle/mark prices, funding and v4 pool prices. Anyone can record a reading; any contract can read averages over a window, funding since a time, freshness and pool-vs-Hyperliquid basis. See [docs/oracle.md](docs/oracle.md). | **Live on mainnet**, recording Troy Oracle (HYPE, NVDA, S&P 500, Gold, Tesla); HyperCore feeds with the read upgrade |
@@ -50,10 +50,9 @@ read and write interfaces, which are not published yet. Only those files change 
 | TroyRounds | [`0x4fe00950da5c0e81726f418a99e5b01d60b64f67`](https://elysium.kinetiq.xyz/explorer/address/0x4fe00950da5c0e81726f418a99e5b01d60b64f67) | Not yet |
 | TroyLiquidityZap | [`0xe6b74685d7793ec351d36e72d8f0f2480824c3a5`](https://elysium.kinetiq.xyz/explorer/address/0xe6b74685d7793ec351d36e72d8f0f2480824c3a5) | Not yet |
 | TroyLiquidityZap2 | [`0x015be04d01504eaf6661412f0a6388b830285e53`](https://elysium.kinetiq.xyz/explorer/address/0x015be04d01504eaf6661412f0a6388b830285e53) | Not yet |
-| TroyMintHook (Hector) | [`0xdae7d38a1793943F08A39908339D69150F6eA888`](https://elysium.kinetiq.xyz/explorer/address/0xdae7d38a1793943F08A39908339D69150F6eA888) | Yes |
-| TroyMintToken (eNVDA) | [`0xE4953C5802ED0A29D55cEec6Cfa0721D00C024eF`](https://elysium.kinetiq.xyz/explorer/address/0xE4953C5802ED0A29D55cEec6Cfa0721D00C024eF) | Yes |
-| TroyMintPool (eNVDA issuer) | [`0xCd38Eb2CB9d7D314B5fDBd9fC739a946968fe7f6`](https://elysium.kinetiq.xyz/explorer/address/0xCd38Eb2CB9d7D314B5fDBd9fC739a946968fe7f6) | Yes |
-| TroyMintRouter | [`0x13DcD2D2Ec5AB3f3a95362f1d4cFE61Dfa83365c`](https://elysium.kinetiq.xyz/explorer/address/0x13DcD2D2Ec5AB3f3a95362f1d4cFE61Dfa83365c) | Yes |
+| TroyMintHook v2 (Hector, no market open yet) | [`0xC48618d5f51b44b11cA8CaDfE4182202b8986888`](https://elysium.kinetiq.xyz/explorer/address/0xC48618d5f51b44b11cA8CaDfE4182202b8986888) | Yes |
+| TroyMintFactory (Hector v2) | [`0x8D28Dd778A1C0A58F872bc1D7B8a7965DCf9b81C`](https://elysium.kinetiq.xyz/explorer/address/0x8D28Dd778A1C0A58F872bc1D7B8a7965DCf9b81C) | Yes |
+| TroyMintHook v1 (retired) | [`0xdae7d38a1793943F08A39908339D69150F6eA888`](https://elysium.kinetiq.xyz/explorer/address/0xdae7d38a1793943F08A39908339D69150F6eA888) | Yes |
 | Uniswap v4 PoolManager | `0xE2e105d3F7209A9DA11f83cCf3E7398a753823F1` | Uniswap's |
 
 The verified source of the deployed contracts is the version they were deployed from. This
@@ -71,6 +70,12 @@ forge test --match-path "test/fork/*"                 # fork tests against Elysi
 ```
 
 ## Changelog
+
+**2026-12-22, Hector v2**
+- New: Hector v2 (`TroyMintHook` v2 and `TroyMintFactory`), deployed and verified on the Kinetiq explorer. `register()` is gone: markets are created by the hook through the factory, which deploys the market's own token and pool, so no market can bind another market's token or pool. Only Troy or an approved creator can open a market.
+- No market is open on v2 yet. The first one opens after an external audit.
+- Hector v1 is retired: it is no longer used by the app or the site.
+- Unit, fuzz and mainnet-fork tests updated (`test/mint`, `test/fork/TroyMint.fork.t.sol`).
 
 **2026-12-08, Troy Orders and hidden stops**
 - New, live: Troy Orders (`TroyOrders`), escrowed stop-loss, take-profit, limit buy and dip bid orders on any Uniswap v4 pool on Elysium, filled by approved keepers with a minimum payout. Stops trigger on Troy Oracle (Hyperliquid's price) or a 10-minute pool average (`OracleSource`, `PoolTwapSource`), so a wick on a thin pool does not fire them. 0.10% fee on fills to the burn wallet, launch caps per token.

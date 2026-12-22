@@ -7,35 +7,45 @@ import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
 import {IUnlockCallback} from "v4-core/src/interfaces/callback/IUnlockCallback.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 
+interface IMintVaultHook {
+    function poolManager() external view returns (IPoolManager);
+    function issuerOf(address vault) external view returns (address);
+}
+
 /// @title TroyMintVault
-/// @notice The issuer's vault on the Troy Mint engine. Its float sits in the Uniswap v4
-///         PoolManager as ERC-6909 USDC claims: buyers' USDC is booked to it there, and sellers
-///         are paid by burning it there, all inside the swap. The hook is the vault's operator
-///         for exactly that. The issuer tops the float up (from coin fees or its own capital)
-///         and withdraws to margin the hedge.
-/// @dev Troy never controls these funds. The issuer carries the backing and the hedge.
+/// @notice A single-issuer vault on the Troy Mint engine, deployed by the hook's factory when
+///         its market is created. Its float sits in the Uniswap v4 PoolManager as ERC-6909
+///         USDC claims: buyers' USDC is booked to it there, and sellers are paid by burning it
+///         there, all inside the swap. The hook is the vault's operator for exactly that. The
+///         issuer tops the float up (from coin fees or its own capital) and withdraws to margin
+///         the hedge. It has no depositors and issues no shares.
+/// @dev Troy never controls these funds. The issuer carries the backing and the hedge. The
+///      issuer is the one the hook records for this vault's market.
 contract TroyMintVault is IUnlockCallback {
     using SafeERC20 for IERC20;
 
     IPoolManager public immutable pm;
     address public immutable hook;
     address public immutable quote;
-    address public issuer;
 
     event Deposited(address indexed from, uint256 amount);
     event Withdrawn(address indexed to, uint256 amount);
-    event IssuerSet(address issuer);
 
     error NotIssuer();
     error NotPoolManager();
 
-    constructor(IPoolManager _pm, address _hook, address _quote, address _issuer) {
+    /// @dev The PoolManager is read from the hook, never passed in.
+    constructor(address _hook, address _quote) {
+        IPoolManager _pm = IMintVaultHook(_hook).poolManager();
         pm = _pm;
         hook = _hook;
         quote = _quote;
-        issuer = _issuer;
         _pm.setOperator(_hook, true); // the hook may burn / move this vault's claims during swaps
-        emit IssuerSet(_issuer);
+    }
+
+    /// @notice The market's issuer, as recorded by the hook.
+    function issuer() public view returns (address) {
+        return IMintVaultHook(hook).issuerOf(address(this));
     }
 
     /// @notice Anyone (the issuer, a fee splitter) adds USDC to the float.
@@ -47,7 +57,7 @@ contract TroyMintVault is IUnlockCallback {
 
     /// @notice The issuer moves funds out, e.g. to margin the hedge on Hyperliquid.
     function withdraw(address to, uint256 amount) external {
-        if (msg.sender != issuer) revert NotIssuer();
+        if (msg.sender != issuer()) revert NotIssuer();
         pm.unlock(abi.encode(false, amount, to));
         emit Withdrawn(to, amount);
     }
@@ -66,12 +76,6 @@ contract TroyMintVault is IUnlockCallback {
             pm.take(c, to, amount);
         }
         return "";
-    }
-
-    function setIssuer(address i) external {
-        if (msg.sender != issuer) revert NotIssuer();
-        issuer = i;
-        emit IssuerSet(i);
     }
 
     /// @notice The float, in quote units.

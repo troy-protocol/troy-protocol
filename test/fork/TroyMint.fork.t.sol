@@ -13,7 +13,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 import {TroyMintHook, IMintFeed, IMintToken, IMintVault} from "../../src/mint/TroyMintHook.sol";
 import {TroyMintToken} from "../../src/mint/TroyMintToken.sol";
-import {TroyMintPool, IMintPoolFeed} from "../../src/mint/TroyMintPool.sol";
+import {TroyMintPool, MintPoolTerms} from "../../src/mint/TroyMintPool.sol";
 import {TroyMintRouter} from "../../src/mint/TroyMintRouter.sol";
 
 /// The Troy Mint engine on a fork of Elysium mainnet: the real Uniswap v4 PoolManager, the real
@@ -48,15 +48,24 @@ contract TroyMintFork is Test {
         address h = address(FLAGS | (uint160(0x7777) << 144));
         deployCodeTo("TroyMintHook.sol:TroyMintHook", abi.encode(PM, FEED, makeAddr("troy"), treasury), h);
         hook = TroyMintHook(h);
-        env = new TroyMintToken("Elysium NVDA", "eNVDA", h, builder);
-        lp = new TroyMintPool(PM, h, USDC, address(env), IMintPoolFeed(FEED), NVDA, builder, 11_000, "Troy eNVDA LP", "tLP-eNVDA");
-        (address a, address b) = address(env) < USDC ? (address(env), USDC) : (USDC, address(env));
-        key = PoolKey(Currency.wrap(a), Currency.wrap(b), 0, 60, IHooks(h));
+        // Troy lists USDC, xyz:NVDA and the builder; the hook deploys the token and the pool
+        vm.startPrank(makeAddr("troy"));
+        hook.setQuote(USDC, true);
+        hook.setAsset(NVDA, true);
+        hook.setCreator(builder, true);
+        vm.stopPrank();
         vm.prank(builder);
-        // launch caps from the recommendation: $50k outstanding, ~2% / 5% of a $20k pool per swap / block
-        hook.register(key, IMintVault(address(lp)), IMintToken(address(env)),
-            TroyMintHook.Params(NVDA, 20, 80, 400e6, 1_000e6, uint128(uint256(50_000e6) * 1e12 * 1e8 / (uint256(mark) * 1e6) * 1e6)));
-        PM.initialize(key, TickMath.getSqrtPriceAtTick(0));
+        // launch caps from the recommendation: $50k outstanding, ~2% / 5% of a $20k pool per buy / block
+        (PoolKey memory k, address t, address p) = hook.createPoolMarket(
+            TroyMintHook.Listing(
+                "Elysium NVDA", "eNVDA", NVDA, USDC, 20, 80, 400e6, 1_000e6,
+                uint128(uint256(50_000e6) * 1e12 * 1e8 / (uint256(mark) * 1e6) * 1e6)
+            ),
+            MintPoolTerms(11_000, 15 minutes, 20)
+        );
+        (key, env, lp) = (k, TroyMintToken(t), TroyMintPool(p));
+        assertEq(address(lp.pm()), address(PM));
+        assertEq(address(lp.feed()), FEED);
         router = new PoolSwapTest(PM);
 
         deal(USDC, alice, 20_000e6);
@@ -68,7 +77,12 @@ contract TroyMintFork is Test {
         env.approve(address(router), type(uint256).max);
         vm.stopPrank();
         vm.prank(alice);
-        lp.deposit(20_000e6);
+        lp.requestDeposit(20_000e6);
+        // the pool turns a deposit into shares 15 minutes later; the fork has no pushes after
+        // its block, so the live mark read above is held for the rest of the test
+        vm.warp(block.timestamp + 15 minutes);
+        vm.mockCall(FEED, abi.encodeWithSelector(IMintFeed.markPx.selector, NVDA), abi.encode(mark));
+        lp.claimDeposit(alice);
     }
 
     function _trade(bool buy, uint256 amount) internal {
@@ -104,12 +118,13 @@ contract TroyMintFork is Test {
     }
 
     function test_fork_caps_hold() public {
-        vm.expectRevert(); // over the $400 per-swap cap
+        vm.expectRevert(); // over the $400 per-buy cap
         _trade(true, 450e6);
         _trade(true, 390e6);
         _trade(true, 390e6);
         vm.expectRevert(); // over the $1,000 per-block cap
         _trade(true, 390e6);
+        _trade(false, env.balanceOf(trader)); // a sell of ~$780 passes both caps
     }
 
     function test_fork_real_usdc_settles_through_real_pool_manager() public {
